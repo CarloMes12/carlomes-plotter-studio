@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id), W=250,H=350,S=2;
 const canvas=$("canvas"),ctx=canvas.getContext("2d");
 let image=null,layout={x:125,y:175,w:150,angle:0},colors=[],paths=[],box=null,showPaths=false,multi=true,drag=null;
+let demoMode=false,opening=false;
 let port=null,reader=null,writer=null,connected=false,ready=false,active=false,paused=false,abort=false,pending=null,heartbeat=null,readTask=null;
 let finishedUntil=0, finishTimer=null, imageLoad=0;
 let cfg={x:0,y:0,ix:0,iy:0},pos={x:0,y:0,home:false,sx:0,sy:0};
@@ -9,32 +10,38 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms)), clamp=(v,a,b)=>Math.max(a,Math
 const state=s=>{$("state").textContent=s}, log=s=>{const el=$("log");el.textContent=(el.textContent+s+"\n").slice(-18000);el.scrollTop=el.scrollHeight};
 const calibrated=()=>cfg.x>=100&&cfg.y>=100;
 function controls(){
-  const idle=connected&&ready&&!active&&!pending, canMove=idle&&pos.home&&calibrated();
+  const idle=!demoMode&&connected&&ready&&!active&&!pending, canMove=idle&&pos.home&&calibrated();
   for(const id of ["home","readCfg","invX","invY"])$(id).disabled=!idle;
   for(const id of ["up","calMove","calSave","plus","minus"])$(id).disabled=!idle||!pos.home;
   for(const id of ["down","jogUp","jogDown","jogLeft","jogRight"])$(id).disabled=!canMove;
   for(const id of ["start","physical"])$(id).disabled=!idle||!calibrated()||!paths.length||!box;
-  $("stop").disabled=!connected||!ready;$("pause").disabled=!active||paused;$("resume").disabled=!active||!paused;
+  $("stop").disabled=demoMode||!connected||!ready;$("pause").disabled=demoMode||!active||paused;$("resume").disabled=demoMode||!active||!paused;
   for(const id of ["file","mode","mono","multi","rotation","cropL","cropR","cropT","cropB","generate"])$(id).disabled=active;
   document.querySelectorAll("#palette input").forEach(e=>e.disabled=active);
-  $("disconnect").disabled=!connected;
+  $("disconnect").disabled=!connected&&!demoMode;
+  $("disconnect").textContent=demoMode?"Esci dalla demo":"Disconnetti";
+  $("demo").disabled=opening||connected||active||!!pending;
+  $("connect").disabled=opening;
+  for(const id of ["jogStep","calAxis","calTarget"])$(id).disabled=demoMode||active;
+  $("demoNotice").hidden=!demoMode;
+  $("conn").dataset.demo=String(demoMode);
   for(const id of ["centerImage","fitImage","resetRotation","removeImage"])$(id).disabled=active||!image;
   $("generate").disabled=active||!image;
   $("virtual").disabled=active||!paths.length;
   $("mono").setAttribute("aria-pressed",String(!multi));$("multi").setAttribute("aria-pressed",String(multi));
-  $("conn").dataset.connected=String(connected&&ready);
-  $("calBadge").dataset.ready=String(calibrated());
-  const mode=!ready||!connected?"offline":active?"busy":Date.now()<finishedUntil?"done":"idle";
+  $("conn").dataset.connected=String(!demoMode&&connected&&ready);
+  $("calBadge").dataset.ready=String(!demoMode&&calibrated());
+  const mode=demoMode?"demo":!ready||!connected?"offline":active?"busy":Date.now()<finishedUntil?"done":"idle";
   $("machineLight").dataset.mode=mode;
-  $("machineLabel").textContent=mode==="offline"?"Scollegato":mode==="busy"?(paused?"In pausa":"Operazione in corso"):mode==="done"?"Disegno completato":"In attesa";
+  $("machineLabel").textContent=mode==="demo"?"Modalità dimostrativa":mode==="offline"?"Scollegato":mode==="busy"?(paused?"In pausa":"Operazione in corso"):mode==="done"?"Disegno completato":"In attesa";
 
 }
 function updateMachine(){
   $("invX").checked=!!cfg.ix;$("invY").checked=!!cfg.iy;
   $("calValues").textContent="X: "+(cfg.x||"non calibrato")+" passi · Y: "+(cfg.y||"non calibrato")+" passi";
-  $("calBadge").textContent=calibrated()?"Salvata":"Da fare";
-  $("switches").textContent="Finecorsa X: "+(pos.sx?"premuto":"libero")+" · Y: "+(pos.sy?"premuto":"libero");
-  $("position").textContent=pos.home?"X "+pos.x+" passi · Y "+pos.y+" passi":"Posizione sconosciuta — HOME";
+  $("calBadge").textContent=demoMode?"Demo":calibrated()?"Salvata":"Da fare";
+  $("switches").textContent=demoMode?"Finecorsa non disponibili":"Finecorsa X: "+(pos.sx?"premuto":"libero")+" · Y: "+(pos.sy?"premuto":"libero");
+  $("position").textContent=demoMode?"Nessun dispositivo collegato":pos.home?"X "+pos.x+" passi · Y "+pos.y+" passi":"Posizione sconosciuta — HOME";
   estimate();controls();
 }
 function parse(line){
@@ -45,9 +52,9 @@ function parse(line){
   if(pending){pending.lines.push(line);if(line==="ok"||line.startsWith("ERR")){const q=pending;pending=null;clearTimeout(q.timer);line==="ok"?q.resolve(q.lines):q.reject(Error(line));controls()}}
   else if(line.startsWith("ERR")){pos.home=false;abort=true;state(line);controls()}
 }
-async function raw(s){if(!connected||!writer)throw Error("Arduino scollegato");await writer.write(new TextEncoder().encode(s))}
+async function raw(s){if(demoMode||!connected||!writer)throw Error("Arduino scollegato");await writer.write(new TextEncoder().encode(s))}
 async function cmd(s,timeout=140000){
-  if(!connected||!writer)throw Error("Arduino scollegato");if(pending)throw Error("Comando già in corso");
+  if(demoMode||!connected||!writer)throw Error("Arduino scollegato");if(pending)throw Error("Comando già in corso");
   return new Promise((resolve,reject)=>{
     const q={resolve,reject,lines:[],timer:null};pending=q;
     q.timer=setTimeout(()=>{if(pending===q){pending=null;abort=true;pos.home=false;raw("!").catch(()=>{});reject(Error("Nessuna risposta: "+s));controls()}},timeout);
@@ -72,7 +79,7 @@ async function closePort(){
   port=reader=writer=null;$("conn").textContent="Non connesso";$("welcome").hidden=false;$("workspace").inert=true;controls();
 }
 $("connect").onclick=async()=>{
-  $("connect").disabled=true;$("welcomeError").textContent="";
+  if(demoMode||opening||active)return;opening=true;controls();$("welcomeError").textContent="";
   try{
     if(!navigator.serial)throw Error("Apri il sito HTTPS con Chrome o Edge su PC.");
     if(port)await closePort();
@@ -85,10 +92,29 @@ $("connect").onclick=async()=>{
     $("welcome").hidden=true;$("workspace").inert=false;$("conn").textContent="USB collegata";
     state(calibrated()?"Arduino collegato. Nessun movimento automatico.":"Arduino collegato. Calibra le corse prima di disegnare.");tone("connect");updateMachine();
   }catch(e){await closePort();$("welcomeError").textContent=e.name==="NotFoundError"?"Selezione annullata.":e.message}
-  finally{$("connect").disabled=false}
+  finally{opening=false;controls()}
 };
-$("disconnect").onclick=closePort;
-async function exclusive(fn){if(!ready||active||pending)return;finishedUntil=0;active=true;abort=false;controls();try{await fn()}catch(e){state(e.message);pos.home=false;try{await raw("!")}catch(_){} }finally{active=false;paused=false;updateMachine()}}
+$("demo").onclick=async()=>{
+  if(opening||connected||ready||active||pending)return;
+  opening=true;controls();
+  try{
+    // Se una porta precedente si è scollegata, libera le risorse prima della demo.
+    if(port)await closePort();
+    demoMode=true;ready=false;connected=false;finishedUntil=0;pos.home=false;
+    cfg={x:0,y:0,ix:0,iy:0};pos={x:0,y:0,home:false,sx:0,sy:0};
+    $("log").textContent="";$("welcomeError").textContent="";
+    $("welcome").hidden=true;$("workspace").inert=false;$("conn").textContent="Modalità dimostrativa";
+    state("Puoi caricare, modificare e visualizzare il tuo disegno.");resetProgress();updateMachine();
+  }finally{opening=false;controls()}
+};
+$("disconnect").onclick=()=>{
+  if(!demoMode)return closePort();
+  demoMode=false;finishedUntil=0;ready=false;connected=false;pos.home=false;
+  $("conn").textContent="Non connesso";$("welcome").hidden=false;$("workspace").inert=true;
+  state("Collega Arduino.");resetProgress();updateMachine();
+};
+
+async function exclusive(fn){if(demoMode||!ready||!connected||active||pending)return;finishedUntil=0;active=true;abort=false;controls();try{await fn()}catch(e){state(e.message);pos.home=false;try{await raw("!")}catch(_){} }finally{active=false;paused=false;updateMachine()}}
 function confirmedHome(){return confirm("Avviare HOME? Verifica collegamenti, direzioni e finecorsa. Tieni libera l'area della macchina.")}
 async function doHome(){await cmd("HOME",300000);if(!pos.home)throw Error("HOME non confermata");state("HOME completata.");}
 $("home").onclick=()=>{if(confirmedHome())exclusive(doHome)};
@@ -232,10 +258,10 @@ function analyze(){
 }
 $("generate").onclick=()=>{try{analyze()}catch(e){state(e.message)}};
 $("virtual").onclick=()=>{if(paths.length){showPaths=!showPaths;draw()}};
-function estimate(){if(!paths.length||!calibrated()){$("estimate").textContent=paths.length?"Calibra gli assi":"—";$("estimateNote").hidden=true;return}let t=0,last={x:0,y:0};for(let k=0;k<colors.length;k++){for(const p of paths.filter(p=>p.color===k)){for(let i=0;i<p.points.length;i++){const q=stepPoint(p.points[i]);t+=Math.max(Math.abs(q.x-last.x),Math.abs(q.y-last.y))*(i?0.00105:0.00075)+.1;last=q}t+=.56}t+=Math.max(last.x,last.y)*.00075;last={x:0,y:0}}$("estimate").textContent="~ "+Math.max(1,Math.ceil(t/60))+" min";$("estimateNote").hidden=false}
+function estimate(){if(demoMode){$("estimate").textContent=paths.length?"Disponibile con Arduino":"—";$("estimateNote").hidden=true;return}if(!paths.length||!calibrated()){$("estimate").textContent=paths.length?"Calibra gli assi":"—";$("estimateNote").hidden=true;return}let t=0,last={x:0,y:0};for(let k=0;k<colors.length;k++){for(const p of paths.filter(p=>p.color===k)){for(let i=0;i<p.points.length;i++){const q=stepPoint(p.points[i]);t+=Math.max(Math.abs(q.x-last.x),Math.abs(q.y-last.y))*(i?0.00105:0.00075)+.1;last=q}t+=.56}t+=Math.max(last.x,last.y)*.00075;last={x:0,y:0}}$("estimate").textContent="~ "+Math.max(1,Math.ceil(t/60))+" min";$("estimateNote").hidden=false}
 async function penPrompt(k){tone("change");const d=$("penDialog");$("penLabel").textContent="Inserisci la penna "+(k+1)+" di "+colors.length+" ("+colors[k]+")";$("penColor").style.background=colors[k];d.showModal();return new Promise(resolve=>{let timer=setInterval(()=>{if(abort||!connected){d.close("cancel")}},200);d.addEventListener("close",()=>{clearInterval(timer);resolve(d.returnValue==="continue")},{once:true})})}
 async function run(drawing){
-  if(!box||!calibrated()||!ready)return;if(!confirmedHome())return;
+  if(demoMode||!connected||!box||!calibrated()||!ready)return;if(!confirmedHome())return;
   exclusive(async()=>{
     await doHome();await cmd("UP");await cmd("LED RUN");let n=0,total=paths.length;
     $("progress").value=0;$("progressText").textContent="0%";

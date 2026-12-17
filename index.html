@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#12233d">
   <title>Carlo.Mes Plotter Studio</title>
-  <link rel="stylesheet" href="style.css?v=4">
-  <script defer src="script.js?v=4"></script>
+  <link rel="stylesheet" href="style.css?v=5">
+  <script defer src="script.js?v=5"></script>
 </head>
 <body>
   <div id="welcome" class="welcome">
@@ -17,6 +17,7 @@
           <h1>Plotter<br>Studio<span>.</span></h1>
           <p>Collega Arduino al PC tramite USB per iniziare a disegnare.</p>
           <button id="connect" class="primary large">Connetti Arduino <span aria-hidden="true">→</span></button>
+          <button id="demo" class="demo-button" type="button"><span aria-hidden="true">▷</span> Modalità dimostrativa <span class="demo-arrow" aria-hidden="true">→</span></button>
           <a class="download" href="Plotter/Plotter.ino" download="Plotter.ino"><span aria-hidden="true">↓</span> Scarica codice Arduino</a>
           <p class="error" id="welcomeError" role="status"></p>
         </div>
@@ -85,7 +86,7 @@
 
     <aside class="panel controls">
       <div class="panel-heading"><div><h2>Plotter</h2><p class="muted small">Controllo macchina</p></div><span class="section-symbol" aria-hidden="true">⌁</span></div>
-      <div class="machine-status"><div class="machine-status-head"><span class="status-light" id="machineLight"></span><strong id="machineLabel">Scollegato</strong><span class="tiny-pill" id="calBadge">Da fare</span></div><div class="status" id="state" role="status">Collega Arduino.</div></div>
+      <div class="machine-status"><div class="machine-status-head"><span class="status-light" id="machineLight"></span><strong id="machineLabel">Scollegato</strong><span class="tiny-pill" id="calBadge">Da fare</span></div><div class="status" id="state" role="status">Collega Arduino.</div><div id="demoNotice" class="demo-notice" hidden>Stai provando lo studio senza Arduino. I comandi della macchina sono disattivati.</div></div>
       <div class="action-grid"><button id="home" class="soft">⌂ &nbsp; HOME</button><button id="physical" class="soft">Preview fisica</button><button id="up" class="soft">↑ Penna su</button><button id="down" class="soft">↓ Penna giù</button></div>
       <button id="start" class="primary start-button wide">▶ &nbsp; Avvia disegno</button>
       <div class="job-progress"><div class="progress-label"><span>Avanzamento</span><strong id="progressText">0%</strong></div><progress id="progress" max="100" value="0"></progress></div>
