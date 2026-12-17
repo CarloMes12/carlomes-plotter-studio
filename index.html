@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#12233d">
   <title>Carlo.Mes Plotter Studio</title>
-  <link rel="stylesheet" href="style.css?v=5">
-  <script defer src="script.js?v=5"></script>
+  <link rel="stylesheet" href="style.css?v=6">
+  <script defer src="script.js?v=6"></script>
 </head>
 <body>
   <div id="welcome" class="welcome">
@@ -54,8 +54,8 @@
       <label>Modalità colore</label><div class="choice"><button id="mono" type="button" aria-pressed="false"><span class="mono-dot"></span> Un colore</button><button id="multi" type="button" class="chosen" aria-pressed="true"><span class="multi-dot"></span> Multicolore</button></div>
       <div id="palette" class="palette"></div>
       <div class="separator"></div>
-      <label for="rotation">Rotazione <output id="rotOut">0°</output></label>
-      <div class="rotation-row"><input id="rotation" type="range" min="-180" max="180" value="0"><button id="resetRotation" class="icon-button" title="Azzera rotazione" aria-label="Azzera rotazione">↺</button></div>
+      <label id="rotationLabel">Rotazione <output id="rotOut">0°</output></label>
+      <div class="rotation-presets" role="group" aria-labelledby="rotationLabel"><button type="button" id="rot0" class="rotation-preset chosen" aria-pressed="true">0°</button><button type="button" id="rot90" class="rotation-preset" aria-pressed="false">90°</button><button type="button" id="rot180" class="rotation-preset" aria-pressed="false">180°</button><button type="button" id="rot270" class="rotation-preset" aria-pressed="false">270°</button></div>
       <details><summary>Ritaglia immagine</summary><div class="grid2"><label>Sinistra %<input id="cropL" type="number" min="0" max="90" value="0"></label><label>Destra %<input id="cropR" type="number" min="0" max="90" value="0"></label><label>Alto %<input id="cropT" type="number" min="0" max="90" value="0"></label><label>Basso %<input id="cropB" type="number" min="0" max="90" value="0"></label></div></details>
       <button id="generate" class="primary wide">Conferma disegno <span aria-hidden="true">→</span></button>
       <div id="info" class="muted small">Carica un'immagine.</div>
@@ -72,7 +72,7 @@
         <div class="paper-mat">
           <div class="axis-top" aria-hidden="true"><span>0</span><span>50</span><span>100</span><span>150</span><span>200</span><span>250</span></div>
           <div class="axis-left" aria-hidden="true"><span>350</span><span>300</span><span>250</span><span>200</span><span>150</span><span>100</span><span>50</span><span>0</span></div>
-          <div class="canvas-holder"><canvas id="canvas" width="500" height="700" aria-label="Area di lavoro del plotter"></canvas><div id="emptyCanvas" class="empty-canvas"><span aria-hidden="true">＋</span><strong>Il tuo disegno inizia qui</strong><small>Carica un'immagine dal pannello a sinistra</small></div></div>
+          <div class="canvas-holder"><canvas id="canvas" width="500" height="700" aria-label="Area di lavoro del plotter 250 per 350 mm con guida A4 in basso a sinistra"></canvas><div id="emptyCanvas" class="empty-canvas"><span aria-hidden="true">＋</span><strong>Il tuo disegno inizia qui</strong><small>Carica un'immagine dal pannello a sinistra</small></div></div>
           <div class="axis-bottom" aria-hidden="true"><span><i></i> HOME · 0,0</span><span>X →</span></div>
         </div>
       </div>
@@ -81,13 +81,15 @@
         <div class="canvas-stat"><span>Posizione cursore</span><strong id="cursorPos">—</strong></div>
         <div class="canvas-stat view-stat"><span>Visualizzazione</span><strong id="viewLabel">Originale</strong></div>
       </div>
+      <div class="canvas-legend"><span><i class="legend-line max-line"></i> Piano massimo · 250 × 350</span><span><i class="legend-line a4-line"></i> Guida A4 · 208 × 295</span><span><i class="legend-line draw-line"></i> Perimetro disegno</span></div>
       <small class="canvas-tip">Trascina l'immagine o il suo angolo per spostarla e ridimensionarla.</small>
     </section>
 
     <aside class="panel controls">
       <div class="panel-heading"><div><h2>Plotter</h2><p class="muted small">Controllo macchina</p></div><span class="section-symbol" aria-hidden="true">⌁</span></div>
-      <div class="machine-status"><div class="machine-status-head"><span class="status-light" id="machineLight"></span><strong id="machineLabel">Scollegato</strong><span class="tiny-pill" id="calBadge">Da fare</span></div><div class="status" id="state" role="status">Collega Arduino.</div><div id="demoNotice" class="demo-notice" hidden>Stai provando lo studio senza Arduino. I comandi della macchina sono disattivati.</div></div>
-      <div class="action-grid"><button id="home" class="soft">⌂ &nbsp; HOME</button><button id="physical" class="soft">Preview fisica</button><button id="up" class="soft">↑ Penna su</button><button id="down" class="soft">↓ Penna giù</button></div>
+      <div class="machine-status"><div class="machine-status-head"><span class="status-light" id="machineLight"></span><strong id="machineLabel">Scollegato</strong><span class="tiny-pill" id="calBadge">Da fare</span></div><div class="status" id="state" role="status">Collega Arduino.</div></div>
+      <div class="action-grid"><button id="home" class="soft">⌂ &nbsp; HOME</button><button id="up" class="soft">↑ Penna su</button><button id="down" class="soft">↓ Penna giù</button></div>
+      <button id="physical" class="soft preview-button wide"><span aria-hidden="true">▱</span> Preview fisica <small>Perimetro · penna sollevata</small></button>
       <button id="start" class="primary start-button wide">▶ &nbsp; Avvia disegno</button>
       <div class="job-progress"><div class="progress-label"><span>Avanzamento</span><strong id="progressText">0%</strong></div><progress id="progress" max="100" value="0"></progress></div>
       <div class="grid2"><button id="pause" class="soft">Ⅱ Pausa</button><button id="resume" class="soft">▶ Riprendi</button></div>
