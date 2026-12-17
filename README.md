@@ -1,0 +1,21 @@
+# Carlo.Mes Plotter Studio
+
+Sito statico per Arduino UNO R3 via USB (Chrome/Edge desktop, Web Serial, HTTPS).
+
+## Pubblicazione
+In GitHub: Settings → Pages → Build and deployment → Deploy from a branch → main / (root) → Save.
+URL previsto: https://carlomes12.github.io/carlomes-plotter-studio/
+
+## Primo utilizzo
+1. Scarica Plotter/Plotter.ino dalla pagina iniziale, aprilo in Arduino IDE e seleziona Arduino Uno. Installa Adafruit NeoPixel, Servo se necessario. Carica lo sketch.
+2. Verifica fisicamente pinout CNC Shield, alimentazione, direzioni dei motori e microswitch normalmente aperti verso GND. WS2812B: A5, 5 V esterni, massa comune. Non alimentare LED o motori dalla porta USB. Non eseguire HOME prima dei controlli fisici.
+3. Chiudi il monitor seriale e apri il sito. Connetti Arduino. Non parte alcun movimento automatico.
+4. Apri Calibrazione motori e controlla i finecorsa (Leggi configurazione); imposta inversioni se necessarie. Esegui HOME solo con macchina verificata. Lo zero logico è il rilascio del microswitch con un piccolo margine dopo la seconda ricerca.
+5. Con penna sollevata, prova posizioni assolute in passi (massimo 1000 passi per spostamento). Procedi con incrementi piccoli, osservando sempre il carrello: non esiste un finecorsa automatico sul lato opposto. Fermati prima del limite fisico, salva la corsa raggiunta e ripeti per l'altro asse.
+6. La EEPROM conserva i due limiti. Il firmware controlla i passi, il sito li scala sul foglio nominale X 250 × Y 350 mm. Le dimensioni nominali non sono una misura automatica della macchina.
+7. Carica PNG/JPEG, posiziona, conferma. Preview fisica = rettangolo con penna alta. Avvia un disegno solo dopo il collaudo senza penna. Cambia il pennarello quando richiesto. 
+
+Servo: modificare SERVO_UP (0°) e SERVO_DOWN (90°) nel firmware.
+LED: 50 WS2812B, A5. Respiro rosso offline, arancio collegato, giallo durante lavoro, verde per 30 s al termine. Il firmware usa heartbeat USB per fermarsi se perde i messaggi; il software non sostituisce un arresto fisico. 
+La conversione delle immagini è raster approssimata, non un riproduttore professionale di fotografie. I percorsi si elaborano nel browser senza server.
+**Verifica necessaria:** questo codice non è stato compilato né collaudato su hardware reale nel presente aggiornamento.
