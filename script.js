@@ -1,8 +1,17 @@
 "use strict";
-const $=id=>document.getElementById(id), W=250,H=350,S=2, A4W=208,A4H=295, FIT_MARGIN=3;
+const $=id=>document.getElementById(id), W=200,H=280,S=4,FIT_MARGIN=3;
+// Sharpie Fine: stima del tratto su carta 0,60 mm; passo di riempimento 0,30 mm.
+// La larghezza reale varia con pressione, carta e pennarello.
+const PEN_WIDTH=0.60,FILL_PITCH=0.30;
+const PENS=[
+ {name:"Nero",hex:"#171719"},{name:"Blu",hex:"#2457ad"},{name:"Azzurro",hex:"#009bd0"},
+ {name:"Verde menta",hex:"#63c58c"},{name:"Verde",hex:"#009642"},{name:"Verde lime",hex:"#80c52e"},
+ {name:"Giallo",hex:"#efd327"},{name:"Arancione",hex:"#f47a20"},{name:"Rosa",hex:"#e71a83"},
+ {name:"Viola",hex:"#6632a1"},{name:"Rosso",hex:"#d32229"},{name:"Marrone chiaro",hex:"#b78555"}
+];
 const ROTATIONS=[0,90,180,270];
 const canvas=$("canvas"),ctx=canvas.getContext("2d");
-let image=null,layout={x:125,y:175,w:150,angle:0},colors=[],paths=[],box=null,showPaths=false,multi=true,drag=null;
+let image=null,layout={x:W/2,y:H/2,w:150,angle:0},colors=[],penIds=[],paths=[],box=null,showPaths=false,multi=true,drag=null;
 let demoMode=false,opening=false;
 let port=null,reader=null,writer=null,connected=false,ready=false,active=false,paused=false,abort=false,pending=null,heartbeat=null,readTask=null;
 let finishedUntil=0, finishTimer=null, imageLoad=0;
@@ -18,7 +27,7 @@ function controls(){
   for(const id of ["start","physical"])$(id).disabled=!idle||!calibrated()||!image;
   $("stop").disabled=demoMode||!connected||!ready;$("pause").disabled=demoMode||!active||paused;$("resume").disabled=demoMode||!active||!paused;
   for(const id of ["file","mode","mono","multi","cropL","cropR","cropT","cropB","generate"])$(id).disabled=active;
-  document.querySelectorAll("#palette input").forEach(e=>e.disabled=active);
+  document.querySelectorAll("#palette select").forEach(e=>e.disabled=active);
   $("disconnect").disabled=!connected&&!demoMode;
   $("disconnect").textContent=demoMode?"Esci dalla demo":"Disconnetti";
   $("demo").disabled=opening||connected||active||!!pending;
@@ -91,7 +100,7 @@ $("connect").onclick=async()=>{
     if(!lines.includes("CARLOMES_V3"))throw Error("Firmware non aggiornato. Scarica e carica il nuovo Plotter.ino.");
     ready=true;heartbeat=setInterval(()=>{if(connected)raw("~").catch(()=>{})},1000);
     $("welcome").hidden=true;$("workspace").inert=false;$("conn").textContent="USB collegata";
-    state(calibrated()?"Arduino collegato. Nessun movimento automatico.":"Arduino collegato. Calibra le corse prima di disegnare.");tone("connect");updateMachine();
+    state(calibrated()?"Arduino collegato. Verifica che la calibrazione corrisponda alle corse reali 200 × 280 mm.":"Arduino collegato. Calibra le corse prima di disegnare.");tone("connect");updateMachine();
   }catch(e){await closePort();$("welcomeError").textContent=e.name==="NotFoundError"?"Selezione annullata.":e.message}
   finally{opening=false;controls()}
 };
@@ -116,7 +125,7 @@ $("disconnect").onclick=()=>{
 };
 
 async function exclusive(fn){if(demoMode||!ready||!connected||active||pending)return;finishedUntil=0;active=true;abort=false;controls();try{await fn()}catch(e){state(e.message);pos.home=false;try{await raw("!")}catch(_){} }finally{active=false;paused=false;updateMachine()}}
-function confirmedHome(){return confirm("Avviare HOME? Verifica collegamenti, direzioni e finecorsa. Tieni libera l'area della macchina.")}
+function confirmedHome(){return confirm("Avviare HOME? Verifica collegamenti, direzioni e finecorsa. Tieni libera l’area della macchina.")}
 async function doHome(){await cmd("HOME",300000);if(!pos.home)throw Error("HOME non confermata");state("HOME completata.");}
 $("home").onclick=()=>{if(confirmedHome())exclusive(doHome)};
 $("readCfg").onclick=()=>exclusive(async()=>{await cmd("STATUS");state("Configurazione letta.")});
@@ -149,14 +158,12 @@ function crop(){let l=+$("cropL").value/100,r=+$("cropR").value/100,t=+$("cropT"
 function geom(){const c=crop();return {c,w:layout.w,h:layout.w*c.h/c.w,a:layout.angle*Math.PI/180,x:layout.x,y:layout.y}}
 function transform(u,v,g){let x=(u-.5)*g.w,y=(v-.5)*g.h;return {x:g.x+x*Math.cos(g.a)-y*Math.sin(g.a),y:g.y+x*Math.sin(g.a)+y*Math.cos(g.a)}}
 function draw(){
-  ctx.setLineDash([]);ctx.fillStyle="white";ctx.fillRect(0,0,500,700);ctx.strokeStyle="#e5ebf3";ctx.lineWidth=1;
-  for(let x=0;x<=W;x+=25){ctx.beginPath();ctx.moveTo(x*S,0);ctx.lineTo(x*S,700);ctx.stroke()}
-  for(let y=0;y<=H;y+=25){ctx.beginPath();ctx.moveTo(0,y*S);ctx.lineTo(500,y*S);ctx.stroke()}
-  if(image&&!showPaths){try{const g=geom();ctx.save();ctx.translate(g.x*S,g.y*S);ctx.rotate(g.a);ctx.drawImage(image,g.c.x,g.c.y,g.c.w,g.c.h,-g.w*S/2,-g.h*S/2,g.w*S,g.h*S);ctx.strokeStyle="#347ae3";ctx.setLineDash([6,4]);ctx.strokeRect(-g.w*S/2,-g.h*S/2,g.w*S,g.h*S);ctx.restore();const q=transform(1,1,g);ctx.fillStyle="#347ae3";ctx.fillRect(q.x*S-7,q.y*S-7,14,14)}catch(_){}}
-  if(showPaths){ctx.lineWidth=1.1;ctx.lineJoin="round";ctx.lineCap="round";for(const p of paths){ctx.strokeStyle=colors[p.color];ctx.beginPath();p.points.forEach((q,i)=>i?ctx.lineTo(q.x*S,q.y*S):ctx.moveTo(q.x*S,q.y*S));ctx.stroke()}}
-  // Guida A4 leggermente ridotta, con origine in basso a sinistra (0,0).
-  ctx.save();ctx.strokeStyle="#587fae";ctx.lineWidth=1.6;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(0,(H-A4H)*S);ctx.lineTo(A4W*S,(H-A4H)*S);ctx.lineTo(A4W*S,H*S);ctx.stroke();ctx.restore();
-  if(box){ctx.strokeStyle="#19a18d";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(box.minX*S,box.minY*S,(box.maxX-box.minX)*S,(box.maxY-box.minY)*S);ctx.setLineDash([])}
+  ctx.setLineDash([]);ctx.fillStyle="white";ctx.fillRect(0,0,W*S,H*S);ctx.strokeStyle="#e5ebf3";ctx.lineWidth=1.5;
+  for(let x=0;x<=W;x+=20){ctx.beginPath();ctx.moveTo(x*S,0);ctx.lineTo(x*S,H*S);ctx.stroke()}
+  for(let y=0;y<=H;y+=20){ctx.beginPath();ctx.moveTo(0,y*S);ctx.lineTo(W*S,y*S);ctx.stroke()}
+  if(image&&!showPaths){try{const g=geom();ctx.save();ctx.translate(g.x*S,g.y*S);ctx.rotate(g.a);ctx.drawImage(image,g.c.x,g.c.y,g.c.w,g.c.h,-g.w*S/2,-g.h*S/2,g.w*S,g.h*S);ctx.strokeStyle="#347ae3";ctx.setLineDash([6,4]);ctx.strokeRect(-g.w*S/2,-g.h*S/2,g.w*S,g.h*S);ctx.restore();const q=transform(1,1,g);ctx.fillStyle="#347ae3";ctx.fillRect(q.x*S-3.5*S,q.y*S-3.5*S,7*S,7*S)}catch(_){}}
+  if(showPaths){ctx.lineWidth=PEN_WIDTH*S;ctx.lineJoin="round";ctx.lineCap="round";for(const p of paths){ctx.strokeStyle=colors[p.color];ctx.beginPath();p.points.forEach((q,i)=>i?ctx.lineTo(q.x*S,q.y*S):ctx.moveTo(q.x*S,q.y*S));ctx.stroke()}}
+  if(box){ctx.strokeStyle="#19a18d";ctx.lineWidth=2.4;ctx.setLineDash([8,6]);ctx.strokeRect(box.minX*S,box.minY*S,(box.maxX-box.minX)*S,(box.maxY-box.minY)*S);ctx.setLineDash([])}
   updateEditor();
 }
 function updateEditor(){
@@ -177,14 +184,14 @@ function updateEditor(){
 }
 function resetProgress(){if(!active){$("progress").value=0;$("progressText").textContent="0%"}}
 
-function invalidate(){paths=[];colors=[];box=null;showPaths=false;resetProgress();$("palette").replaceChildren();$("info").textContent=image?"Posiziona il disegno, poi fai la preview o conferma.":"Carica un'immagine.";estimate();draw();controls()}
+function invalidate(){paths=[];colors=[];penIds=[];box=null;showPaths=false;resetProgress();$("palette").replaceChildren();$("info").textContent=image?"Posiziona il disegno, poi fai la preview o conferma.":"Carica un'immagine.";estimate();draw();controls()}
 function loadImage(f){
   if(!f||active)return;
   if(!/\.(png|jpe?g)$/i.test(f.name)&&!["image/png","image/jpeg"].includes(f.type)){state("Scegli un file PNG o JPEG.");return}
   const ticket=++imageLoad,u=URL.createObjectURL(f),im=new Image;
   im.onload=()=>{
     URL.revokeObjectURL(u);if(ticket!==imageLoad||active)return;
-    image=im;layout={x:125,y:175,w:Math.min(190,270*im.width/im.height),angle:0};
+    image=im;layout={x:W/2,y:H/2,w:Math.min(W-20,(H-20)*im.width/im.height),angle:0};
     $("fileName").textContent=f.name;$("fileRow").hidden=false;
     $("rotOut").textContent="0°";
     for(const id of ["cropL","cropR","cropT","cropB"])$(id).value=0;
@@ -219,25 +226,90 @@ canvas.onpointerdown=e=>{if(!image||active||e.button!==0)return;try{
 canvas.onpointermove=e=>{let p=pointer(e);$("cursorPos").textContent=clamp(p.x,0,W).toFixed(0)+" · "+(H-clamp(p.y,0,H)).toFixed(0)+" mm";if(!drag||active)return;if(drag.resize){let g=drag.g,dx=p.x-g.x,dy=p.y-g.y,localX=dx*Math.cos(g.a)+dy*Math.sin(g.a),localY=-dx*Math.sin(g.a)+dy*Math.cos(g.a);let ratio=(localX*g.w/2+localY*g.h/2)/(g.w*g.w/4+g.h*g.h/4);layout.w=clamp(g.w*ratio,1,Math.hypot(W,H))}else{layout.x=drag.layout.x+p.x-drag.p.x;layout.y=drag.layout.y+p.y-drag.p.y}invalidate()};
 canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;canvas.dataset.dragging="false"};
 canvas.onpointerleave=()=>{$("cursorPos").textContent="—"};
-function nearest(p,cc){let best=0,d=Infinity;cc.forEach((c,i)=>{const a=c.reduce((n,v,k)=>n+(v-p[k])**2,0);if(a<d){best=i;d=a}});return best}
-const hex=c=>"#"+c.map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,"0")).join("");
-function analyze(reveal=true){
-  if(!image)throw Error("Carica un'immagine.");const g=geom(),N=180,M=clamp(Math.round(N*g.h/g.w),12,280),off=document.createElement("canvas");off.width=N;off.height=M;const c=off.getContext("2d");
-  c.fillStyle="white";c.fillRect(0,0,N,M);c.drawImage(image,g.c.x,g.c.y,g.c.w,g.c.h,0,0,N,M);
-  const a=c.getImageData(0,0,N,M).data,pix=Array.from({length:N*M},(_,i)=>[a[i*4],a[i*4+1],a[i*4+2]]);
-  let ink=pix.filter(p=>Math.min(...p)<225);
-  if(!ink.length)throw Error("Nessun segno trovato.");
-  // Raggruppamento cromatico automatico: scala di grigi = una penna.
-  const grayscale=ink.every(p=>Math.max(...p)-Math.min(...p)<35);
-  let centers=[ink[0]];
-  if(multi&&!grayscale){while(centers.length<4){let far=null,d=0;for(const p of ink){let q=centers[nearest(p,centers)],dist=Math.hypot(...p.map((v,k)=>v-q[k]));if(dist>d){d=dist;far=p}}if(d<85)break;centers.push(far)}
-    for(let i=0;i<7;i++){const sums=centers.map(()=>[0,0,0,0]);for(const p of ink){const s=sums[nearest(p,centers)];s[0]+=p[0];s[1]+=p[1];s[2]+=p[2];s[3]++}centers=centers.map((p,j)=>sums[j][3]?sums[j].slice(0,3).map(v=>v/sums[j][3]):p)}
+// Conversione percettiva CIELAB (sRGB / D65). I colori a bassa cromaticità
+// vengono interpretati come nero, evitando più penne grigie o appena colorate.
+const lin=Array.from({length:256},(_,i)=>{const v=i/255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)});
+function rgbLab(r,g,b){
+  const rr=lin[r],gg=lin[g],bb=lin[b],f=v=>v>.008856?Math.cbrt(v):7.787*v+16/116;
+  const x=f((.4124564*rr+.3575761*gg+.1804375*bb)/.95047);
+  const y=f(.2126729*rr+.7151522*gg+.0721750*bb);
+  const z=f((.0193339*rr+.1191920*gg+.9503041*bb)/1.08883);
+  return [116*y-16,500*(x-y),200*(y-z)];
+}
+const penRGB=PENS.map(p=>[parseInt(p.hex.slice(1,3),16),parseInt(p.hex.slice(3,5),16),parseInt(p.hex.slice(5,7),16)]);
+const PEN_LAB=penRGB.map(rgb=>rgbLab(...rgb));
+function rgbHue(r,g,b){
+  const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;if(!d)return 0;
+  let h=max===r?(g-b)/d:max===g?(b-r)/d+2:(r-g)/d+4;
+  return (h*60+360)%360;
+}
+const PEN_HUE=penRGB.map(rgb=>rgbHue(...rgb));
+function nearestPen(lab,choices,hue){
+  let best=choices[0],distance=Infinity;
+  for(const id of choices){
+    const p=PEN_LAB[id],de=(lab[0]-p[0])**2+(lab[1]-p[1])**2+(lab[2]-p[2])**2;
+    const dh=Math.abs(hue-PEN_HUE[id]),deltaHue=Math.min(dh,360-dh);
+    // Privilegia la famiglia cromatica: blu non deve diventare viola
+    // solo perché uno dei due pennarelli è più saturo.
+    const d=.28*de+(id===0?(lab[0]<18?500:10000):1.2*deltaHue**2);
+    if(d<distance){distance=d;best=id}
   }
-  colors=centers.map(c=>!multi||grayscale?"#161616":hex(c));
-  const ids=pix.map(p=>Math.min(...p)>=225?-1:nearest(p,centers));
+  return best;
+}
+function classifyPixels(data,multicolor){
+  const n=data.length/4, labs=new Array(n),hues=new Float32Array(n),neutral=new Uint8Array(n),assigned=new Int16Array(n);assigned.fill(-1);
+  const all=PENS.map((_,i)=>i),votes=new Uint32Array(PENS.length);
+  let ink=0,chromatic=0;
+  for(let i=0;i<n;i++){
+    const r=data[i*4],g=data[i*4+1],b=data[i*4+2];
+    // Carta bianca e quasi bianca: lasciare senza inchiostro.
+    if(Math.min(r,g,b)>=225)continue;
+    const lab=rgbLab(r,g,b);
+    labs[i]=lab;hues[i]=rgbHue(r,g,b);ink++;
+    // Grigi, fotografie in bianco e nero e lievi dominanti calde/fredde.
+    const isNeutral=Math.hypot(lab[1],lab[2])<21 || (Math.max(r,g,b)-Math.min(r,g,b)<=34);
+    neutral[i]=isNeutral?1:0;if(!isNeutral)chromatic++;
+    const id=isNeutral?0:nearestPen(lab,all,hues[i]);assigned[i]=id;votes[id]++;
+  }
+  if(!ink)throw Error("Nessun segno trovato.");
+  // Una dominante accidentale / rumore JPEG non crea un colore aggiuntivo.
+  const mono=!multicolor||chromatic/ink<.002;
+  if(mono){for(let i=0;i<n;i++)if(assigned[i]>=0)assigned[i]=0;return {selected:[0],ids:assigned}}
+  // Usa al massimo 4 pennarelli distinti della confezione, scelti in base
+  // alla prevalenza dei colori presenti. Se c'è nero reale, mantienilo.
+  let selected=all.filter(id=>votes[id]>0).sort((a,b)=>votes[b]-votes[a]||a-b).slice(0,4);
+  if(votes[0]&& !selected.includes(0)){selected[selected.length-1]=0}
+  selected.sort((a,b)=>a-b);
+  const index=new Map(selected.map((id,i)=>[id,i]));
+  for(let i=0;i<n;i++)if(assigned[i]>=0){
+    const id=neutral[i]&&index.has(0)?0:index.has(assigned[i])?assigned[i]:nearestPen(labs[i],selected,hues[i]);
+    assigned[i]=index.get(id);
+  }
+  return {selected,ids:assigned};
+}
+function renderPalette(){
+  $("palette").replaceChildren();
+  penIds.forEach((id,i)=>{
+    const row=document.createElement("label");row.className="pen-swatch";
+    const dot=document.createElement("span");dot.className="pen-dot";dot.style.background=PENS[id].hex;
+    const sel=document.createElement("select");sel.setAttribute("aria-label","Pennarello "+(i+1));sel.title="Pennarello "+(i+1);
+    PENS.forEach((p,j)=>{const opt=document.createElement("option");opt.value=String(j);opt.textContent=p.name;opt.disabled=j!==id&&penIds.includes(j);sel.append(opt)});
+    sel.value=String(id);sel.disabled=active;
+    sel.onchange=()=>{const j=Number(sel.value);if(active||!PENS[j]||penIds.some((used,k)=>k!==i&&used===j)){renderPalette();return}penIds[i]=j;colors[i]=PENS[j].hex;renderPalette();draw()};
+    row.append(dot,sel);$("palette").append(row);
+  });
+}
+function analyze(reveal=true){
+  if(!image)throw Error("Carica un'immagine.");const g=geom();
+  const corners=[[0,0],[1,0],[1,1],[0,1]].map(([x,y])=>transform(x,y,g));
+  if(![g.w,g.h,g.x,g.y].every(Number.isFinite)||g.w<=0||g.h<=0||corners.some(q=>q.x<-.001||q.y<-.001||q.x>W+.001||q.y>H+.001))throw Error("Immagine fuori area utile (200 × 280 mm): riduci o sposta.");
+  const N=clamp(Math.ceil(g.w*1.6),12,450),M=clamp(Math.ceil(g.h*1.6),12,450),off=document.createElement("canvas");off.width=N;off.height=M;const c=off.getContext("2d");
+  c.fillStyle="white";c.fillRect(0,0,N,M);c.drawImage(image,g.c.x,g.c.y,g.c.w,g.c.h,0,0,N,M);
+  const {selected,ids}=classifyPixels(c.getImageData(0,0,N,M).data,multi);
+  penIds=selected;colors=selected.map(id=>PENS[id].hex);
   paths=[];box=null;
   function add(color,coords){const points=coords.map(([x,y])=>transform(x/N,y/M,g));if(points.length>1)paths.push({color,points})}
-  for(let color=0;color<centers.length;color++){
+  for(let color=0;color<colors.length;color++){
     // Contorni del raster: collegamento degli spigoli adiacenti.
     const edges=new Map(),key=(x,y)=>y*(N+1)+x,pt=k=>[k%(N+1),Math.floor(k/(N+1))];
     function edge(x,y,xx,yy){const k=key(x,y);if(!edges.has(k))edges.set(k,[]);edges.get(k).push(key(xx,yy))}
@@ -249,15 +321,45 @@ function analyze(reveal=true){
     }
     while(edges.size){let k=edges.keys().next().value,chain=[pt(k)],last=k;do{const a=edges.get(last);if(!a?.length)break;const next=a.pop();if(!a.length)edges.delete(last);chain.push(pt(next));last=next}while(last!==k&&chain.length<150000);
       const simplified=chain.filter((p,i)=>i===0||i===chain.length-1||(p[0]-chain[i-1][0])*(chain[i+1][1]-p[1])!==(p[1]-chain[i-1][1])*(chain[i+1][0]-p[0]));add(color,simplified)}
-    if($("mode").value==="hatch"){const stride=Math.max(1,Math.round(1.2*M/g.h));for(let y=0;y<M;y+=stride){let start=-1;for(let x=0;x<=N;x++){const ok=x<N&&ids[y*N+x]===color;if(ok&&start<0)start=x;if(!ok&&start>=0){if(x-start>0)add(color,[[start,y+.5],[x,y+.5]]);start=-1}}}}
+    if($("mode").value==="hatch"){
+      // Campionamento in millimetri reali: più linee possono appartenere
+      // alla stessa riga raster. Pitch <= 0,30 mm a qualsiasi scala/rotazione.
+      // Le righe di uguale estensione consecutive sono unite a zig-zag:
+      // meno sollevamenti del servo, sempre dentro la stessa regione di colore.
+      const rows=Math.max(1,Math.ceil(g.h/FILL_PITCH));
+      let previous=new Map();
+      for(let j=0;j<rows;j++){
+        const fy=(j+.5)*M/rows,y=Math.min(M-1,Math.floor(fy)),next=new Map();
+        let start=-1;
+        for(let x=0;x<=N;x++){
+          const ok=x<N&&ids[y*N+x]===color;
+          if(ok&&start<0)start=x;
+          if(!ok&&start>=0){
+            const key=start+":"+x,old=previous.get(key);
+            if(old){
+              const first=old.forward?x:start,last=old.forward?start:x;
+              old.chain.push([first,fy],[last,fy]);old.forward=!old.forward;
+              next.set(key,old);previous.delete(key);
+            }else{
+              const forward=(j%2===0);
+              next.set(key,{forward,chain:[[forward?start:x,fy],[forward?x:start,fy]]});
+            }
+            start=-1;
+          }
+        }
+        for(const v of previous.values())add(color,v.chain);
+        previous=next;
+      }
+      for(const v of previous.values())add(color,v.chain);
+    }
   }
   // Nessun tracciato fuori area: non ritagliare silenziosamente.
   if(!paths.length)throw Error("Nessun tracciato.");
   let b={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
   for(const p of paths)for(const q of p.points){b.minX=Math.min(b.minX,q.x);b.maxX=Math.max(b.maxX,q.x);b.minY=Math.min(b.minY,q.y);b.maxY=Math.max(b.maxY,q.y)}
-  if(b.minX<0||b.minY<0||b.maxX>W||b.maxY>H){invalidate();throw Error("Disegno fuori area: riduci o sposta l'immagine.")}
+  if(b.minX<-.001||b.minY<-.001||b.maxX>W+.001||b.maxY>H+.001){invalidate();throw Error("Disegno fuori area: riduci o sposta l'immagine.")}
   box=b;showPaths=reveal;
-  $("palette").replaceChildren();colors.forEach((v,i)=>{let l=document.createElement("label");l.className="swatch";let el=document.createElement("input");el.type="color";el.value=v;el.oninput=()=>{colors[i]=el.value;draw()};l.append(el," Penna "+(i+1));$("palette").append(l)});
+  renderPalette();
   $("info").textContent=paths.length+" percorsi · "+colors.length+" "+(colors.length===1?"penna":"penne");estimate();draw();controls();state("Disegno pronto.");
 }
 function ensurePaths(reveal=false){
@@ -267,12 +369,12 @@ function ensurePaths(reveal=false){
 $("generate").onclick=()=>{try{ensurePaths(true)}catch(e){state(e.message)}};
 $("virtual").onclick=()=>{try{if(!paths.length||!box)ensurePaths(true);else{showPaths=!showPaths;draw()}}catch(e){state(e.message)}};
 function estimate(){if(demoMode){$("estimate").textContent=paths.length?"Disponibile con Arduino":"—";$("estimateNote").hidden=true;return}if(!paths.length||!calibrated()){$("estimate").textContent=paths.length?"Calibra gli assi":"—";$("estimateNote").hidden=true;return}let t=0,last={x:0,y:0};for(let k=0;k<colors.length;k++){for(const p of paths.filter(p=>p.color===k)){for(let i=0;i<p.points.length;i++){const q=stepPoint(p.points[i]);t+=Math.max(Math.abs(q.x-last.x),Math.abs(q.y-last.y))*(i?0.00105:0.00075)+.1;last=q}t+=.56}t+=Math.max(last.x,last.y)*.00075;last={x:0,y:0}}$("estimate").textContent="~ "+Math.max(1,Math.ceil(t/60))+" min";$("estimateNote").hidden=false}
-async function penPrompt(k){tone("change");const d=$("penDialog");$("penLabel").textContent="Inserisci la penna "+(k+1)+" di "+colors.length+" ("+colors[k]+")";$("penColor").style.background=colors[k];d.showModal();return new Promise(resolve=>{let timer=setInterval(()=>{if(abort||!connected){d.close("cancel")}},200);d.addEventListener("close",()=>{clearInterval(timer);resolve(d.returnValue==="continue")},{once:true})})}
+async function penPrompt(k){tone("change");const d=$("penDialog");$("penLabel").textContent="Inserisci il pennarello "+PENS[penIds[k]].name+" ("+(k+1)+" di "+colors.length+")";$("penColor").style.background=colors[k];d.showModal();return new Promise(resolve=>{let timer=setInterval(()=>{if(abort||!connected){d.close("cancel")}},200);d.addEventListener("close",()=>{clearInterval(timer);resolve(d.returnValue==="continue")},{once:true})})}
 async function run(drawing){
   if(demoMode||!connected||!image||!calibrated()||!ready||active||pending)return;
   // Preview e avvio preparano i tracciati se necessario, prima di qualsiasi movimento.
   try{ensurePaths(drawing)}catch(e){state(e.message);return}
-  if(!confirmedHome())return;
+  if(!confirm("Verifica che i passi salvati corrispondano alla corsa reale 200 × 280 mm. Se la calibrazione è precedente o diversa, ricalibra gli assi prima di procedere. Area libera e penna correttamente montata?"))return;
   exclusive(async()=>{
     await doHome();await gate();await cmd("UP");await gate();await cmd("LED RUN");let n=0,total=paths.length;
     state(drawing?"Disegno in corso.":"Preview del perimetro con penna sollevata.");

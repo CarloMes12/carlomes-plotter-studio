@@ -2,7 +2,7 @@
  Carlo.Mes Plotter Studio — protocollo USB v3, Arduino UNO R3.
  Librerie: Servo, EEPROM, Adafruit NeoPixel.
  Il sito decide i percorsi; Arduino esegue un comando alla volta in PASSI.
- Area nominale del sito: 250 x 350 mm. Nessuna corsa in mm nel firmware.
+ Area utile del sito: 200 x 280 mm (guide 250 x 350 mm). Nessuna corsa in mm nel firmware.
  IMPORTANTE: collaudare direzioni, finecorsa e servo senza penna e con
  possibilità di togliere la potenza motori. I limiti software non sono
  un arresto di emergenza hardware. Non lasciare la macchina incustodita.

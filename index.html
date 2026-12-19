@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#12233d">
   <title>Carlo.Mes Plotter Studio</title>
-  <link rel="stylesheet" href="style.css?v=6">
-  <script defer src="script.js?v=6"></script>
+  <link rel="stylesheet" href="style.css?v=7">
+  <script defer src="script.js?v=7"></script>
 </head>
 <body>
   <div id="welcome" class="welcome">
@@ -24,7 +24,7 @@
         <small>Chrome o Edge su PC · Connessione USB</small>
       </section>
       <section class="welcome-art" aria-label="Illustrazione del piano di lavoro del plotter">
-        <div class="art-top"><span class="art-status"><i></i> In attesa di Arduino</span><span>250 × 350 mm</span></div>
+        <div class="art-top"><span class="art-status"><i></i> In attesa di Arduino</span><span>200 × 280 mm</span></div>
         <div class="machine" aria-hidden="true">
           <div class="machine-bed"><div class="machine-sheet"><canvas id="heroCanvas" width="300" height="420"></canvas></div></div>
           <div class="rail rail-left"></div><div class="rail rail-right"></div>
@@ -39,7 +39,7 @@
 
   <header class="topbar">
     <div class="wordmark"><span class="mark mini">CM<span>.</span></span><div><strong>Carlo.Mes</strong><span>Plotter Studio</span></div></div>
-    <div class="header-center"><span class="header-size">X 250 mm <span>·</span> Y 350 mm</span></div>
+    <div class="header-center"><span class="header-size">X 200 mm <span>·</span> Y 280 mm</span></div>
     <div class="headright"><span class="pill connection" id="conn">Non connesso</span><button id="disconnect" class="header-button">Disconnetti</button></div>
   </header>
 
@@ -63,16 +63,16 @@
     </aside>
 
     <section class="panel paper">
-      <div class="paperhead"><div><h2>Piano di lavoro</h2><span class="muted small" id="boundsStatus">Nessuna immagine</span></div><span class="pill">250 × 350 mm</span></div>
+      <div class="paperhead"><div><h2>Piano di lavoro</h2><span class="muted small" id="boundsStatus">Nessuna immagine</span></div><span class="pill">200 × 280 mm</span></div>
       <div class="canvas-toolbar">
         <div class="tool-group"><button class="tool" id="centerImage" type="button" title="Centra l’immagine">Centra</button><button class="tool" id="fitImage" type="button" title="Adatta al piano di lavoro">Adatta</button></div>
         <button class="tool view-toggle" id="virtual" aria-pressed="false">Mostra tracciati</button>
       </div>
       <div class="stage">
         <div class="paper-mat">
-          <div class="axis-top" aria-hidden="true"><span>0</span><span>50</span><span>100</span><span>150</span><span>200</span><span>250</span></div>
-          <div class="axis-left" aria-hidden="true"><span>350</span><span>300</span><span>250</span><span>200</span><span>150</span><span>100</span><span>50</span><span>0</span></div>
-          <div class="canvas-holder"><canvas id="canvas" width="500" height="700" aria-label="Area di lavoro del plotter 250 per 350 mm con guida A4 in basso a sinistra"></canvas><div id="emptyCanvas" class="empty-canvas"><span aria-hidden="true">＋</span><strong>Il tuo disegno inizia qui</strong><small>Carica un'immagine dal pannello a sinistra</small></div></div>
+          <div class="axis-top" aria-hidden="true"><span>0</span><span>40</span><span>80</span><span>120</span><span>160</span><span>200</span></div>
+          <div class="axis-left" aria-hidden="true"><span>280</span><span>240</span><span>200</span><span>160</span><span>120</span><span>80</span><span>40</span><span>0</span></div>
+          <div class="canvas-holder"><canvas id="canvas" width="800" height="1120" aria-label="Area utile di movimento del plotter 200 per 280 mm, zero in basso a sinistra"></canvas><div id="emptyCanvas" class="empty-canvas"><span aria-hidden="true">＋</span><strong>Il tuo disegno inizia qui</strong><small>Carica un'immagine dal pannello a sinistra</small></div></div>
           <div class="axis-bottom" aria-hidden="true"><span><i></i> HOME · 0,0</span><span>X →</span></div>
         </div>
       </div>
@@ -81,7 +81,7 @@
         <div class="canvas-stat"><span>Posizione cursore</span><strong id="cursorPos">—</strong></div>
         <div class="canvas-stat view-stat"><span>Visualizzazione</span><strong id="viewLabel">Originale</strong></div>
       </div>
-      <div class="canvas-legend"><span><i class="legend-line max-line"></i> Piano massimo · 250 × 350</span><span><i class="legend-line a4-line"></i> Guida A4 · 208 × 295</span><span><i class="legend-line draw-line"></i> Perimetro disegno</span></div>
+      <div class="canvas-legend"><span><i class="legend-line max-line"></i> Area utile · 200 × 280 mm</span><span>Guide meccaniche · 250 × 350 mm</span><span><i class="legend-line draw-line"></i> Perimetro disegno</span></div>
       <small class="canvas-tip">Trascina l'immagine o il suo angolo per spostarla e ridimensionarla.</small>
     </section>
 
@@ -99,10 +99,10 @@
         <div class="jog"><button id="jogUp" class="soft" aria-label="Sposta in alto">↑</button><div><button id="jogLeft" class="soft" aria-label="Sposta a sinistra">←</button><button id="jogRight" class="soft" aria-label="Sposta a destra">→</button></div><button id="jogDown" class="soft" aria-label="Sposta in basso">↓</button></div>
       </details>
       <div id="position" class="position small muted">Posizione sconosciuta</div>
-      <details id="calibration"><summary>Calibrazione motori</summary><p class="small muted">Verifica finecorsa e versi. Esegui HOME. Prova a piccoli incrementi con penna alta; fermati prima dell'estremità fisica. Salva la posizione raggiunta come corsa massima.</p>
+      <details id="calibration"><summary>Calibrazione motori</summary><p class="small muted">Verifica finecorsa e versi. Esegui HOME. Prova a piccoli incrementi con penna alta; fermati prima dell'estremità fisica. Salva la posizione raggiunta come corsa massima (X 200 mm, Y 280 mm). Se avevi salvato corse diverse, ricalibra prima di disegnare.</p>
         <div class="grid2"><label class="check">Inverti X<input type="checkbox" id="invX"></label><label class="check">Inverti Y<input type="checkbox" id="invY"></label></div>
         <div id="switches" class="small muted">Finecorsa —</div><button id="readCfg" class="soft wide">Leggi configurazione</button>
-        <label for="calAxis">Asse</label><select id="calAxis"><option value="X">X · 250 mm</option><option value="Y">Y · 350 mm</option></select>
+        <label for="calAxis">Asse</label><select id="calAxis"><option value="X">X · 200 mm</option><option value="Y">Y · 280 mm</option></select>
         <label for="calTarget">Posizione assoluta (passi)</label><input id="calTarget" type="number" min="0" max="60000" step="1" value="0">
         <div class="grid2 compact"><button id="minus" class="soft">−100 passi</button><button id="plus" class="soft">+100 passi</button></div><button id="calMove" class="soft wide">Sposta in prova</button><button id="calSave" class="primary wide">Salva corsa raggiunta</button><div class="small" id="calValues">X: — · Y: —</div>
       </details>
