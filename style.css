@@ -218,4 +218,6 @@ body:has(.welcome:not([hidden])){overflow:hidden}
 /* Sele­zione dei pennarelli effettivamente disponibili. */
 .pen-swatch{display:flex;align-items:center;gap:7px;margin:6px 0;min-width:0}
 .pen-dot{border-radius:50%;width:24px;height:24px;flex:none;border:1px solid #14233b24;box-shadow:0 1px 3px #14233b20}
-.pen-swatch select{flex:1;min-width:0;width:100%;padding:5px 6px;font-size:12px;min-height:32px;background:#fff;border:1px solid #d5deeb;border-radius:7px;color:#304765}
+.pen-swatch .pen-name{flex:1;min-width:0;font-size:13px;font-weight:650;color:#304765;padding:4px 2px}
+.fixed-mode{display:flex;flex-direction:column;gap:6px;margin:12px 0 15px}.fixed-mode span{font-size:12px;font-weight:650;color:#42536a}.fixed-mode strong{font-size:14px;color:#263b57;font-weight:600}
+

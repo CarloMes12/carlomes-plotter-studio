@@ -1,5 +1,5 @@
 "use strict";
-const $=id=>document.getElementById(id), W=200,H=280,S=4,FIT_MARGIN=3;
+const $=id=>document.getElementById(id), W=200,H=280,S=8,FIT_MARGIN=3;
 // Sharpie Fine: stima del tratto su carta 0,60 mm; passo di riempimento 0,30 mm.
 // La larghezza reale varia con pressione, carta e pennarello.
 const PEN_WIDTH=0.60,FILL_PITCH=0.30;
@@ -26,8 +26,7 @@ function controls(){
   for(const id of ["down","jogUp","jogDown","jogLeft","jogRight"])$(id).disabled=!canMove;
   for(const id of ["start","physical"])$(id).disabled=!idle||!calibrated()||!image;
   $("stop").disabled=demoMode||!connected||!ready;$("pause").disabled=demoMode||!active||paused;$("resume").disabled=demoMode||!active||!paused;
-  for(const id of ["file","mode","mono","multi","cropL","cropR","cropT","cropB","generate"])$(id).disabled=active;
-  document.querySelectorAll("#palette select").forEach(e=>e.disabled=active);
+  for(const id of ["file","mono","multi","cropL","cropR","cropT","cropB","generate"])$(id).disabled=active;
   $("disconnect").disabled=!connected&&!demoMode;
   $("disconnect").textContent=demoMode?"Esci dalla demo":"Disconnetti";
   $("demo").disabled=opening||connected||active||!!pending;
@@ -158,12 +157,12 @@ function crop(){let l=+$("cropL").value/100,r=+$("cropR").value/100,t=+$("cropT"
 function geom(){const c=crop();return {c,w:layout.w,h:layout.w*c.h/c.w,a:layout.angle*Math.PI/180,x:layout.x,y:layout.y}}
 function transform(u,v,g){let x=(u-.5)*g.w,y=(v-.5)*g.h;return {x:g.x+x*Math.cos(g.a)-y*Math.sin(g.a),y:g.y+x*Math.sin(g.a)+y*Math.cos(g.a)}}
 function draw(){
-  ctx.setLineDash([]);ctx.fillStyle="white";ctx.fillRect(0,0,W*S,H*S);ctx.strokeStyle="#e5ebf3";ctx.lineWidth=1.5;
+  ctx.setLineDash([]);ctx.fillStyle="white";ctx.fillRect(0,0,W*S,H*S);ctx.strokeStyle="#e5ebf3";ctx.lineWidth=3;
   for(let x=0;x<=W;x+=20){ctx.beginPath();ctx.moveTo(x*S,0);ctx.lineTo(x*S,H*S);ctx.stroke()}
   for(let y=0;y<=H;y+=20){ctx.beginPath();ctx.moveTo(0,y*S);ctx.lineTo(W*S,y*S);ctx.stroke()}
-  if(image&&!showPaths){try{const g=geom();ctx.save();ctx.translate(g.x*S,g.y*S);ctx.rotate(g.a);ctx.drawImage(image,g.c.x,g.c.y,g.c.w,g.c.h,-g.w*S/2,-g.h*S/2,g.w*S,g.h*S);ctx.strokeStyle="#347ae3";ctx.setLineDash([6,4]);ctx.strokeRect(-g.w*S/2,-g.h*S/2,g.w*S,g.h*S);ctx.restore();const q=transform(1,1,g);ctx.fillStyle="#347ae3";ctx.fillRect(q.x*S-3.5*S,q.y*S-3.5*S,7*S,7*S)}catch(_){}}
+  if(image&&!showPaths){try{const g=geom();ctx.save();ctx.translate(g.x*S,g.y*S);ctx.rotate(g.a);ctx.drawImage(image,g.c.x,g.c.y,g.c.w,g.c.h,-g.w*S/2,-g.h*S/2,g.w*S,g.h*S);ctx.strokeStyle="#347ae3";ctx.setLineDash([12,8]);ctx.strokeRect(-g.w*S/2,-g.h*S/2,g.w*S,g.h*S);ctx.restore();const q=transform(1,1,g);ctx.fillStyle="#347ae3";ctx.fillRect(q.x*S-3.5*S,q.y*S-3.5*S,7*S,7*S)}catch(_){}}
   if(showPaths){ctx.lineWidth=PEN_WIDTH*S;ctx.lineJoin="round";ctx.lineCap="round";for(const p of paths){ctx.strokeStyle=colors[p.color];ctx.beginPath();p.points.forEach((q,i)=>i?ctx.lineTo(q.x*S,q.y*S):ctx.moveTo(q.x*S,q.y*S));ctx.stroke()}}
-  if(box){ctx.strokeStyle="#19a18d";ctx.lineWidth=2.4;ctx.setLineDash([8,6]);ctx.strokeRect(box.minX*S,box.minY*S,(box.maxX-box.minX)*S,(box.maxY-box.minY)*S);ctx.setLineDash([])}
+  if(box){ctx.strokeStyle="#19a18d";ctx.lineWidth=4.8;ctx.setLineDash([16,12]);ctx.strokeRect(box.minX*S,box.minY*S,(box.maxX-box.minX)*S,(box.maxY-box.minY)*S);ctx.setLineDash([])}
   updateEditor();
 }
 function updateEditor(){
@@ -214,7 +213,7 @@ for(const a of ROTATIONS)$("rot"+a).onclick=()=>{if(image&&!active&&layout.angle
 $("copyLog").onclick=async()=>{try{await navigator.clipboard.writeText($("log").textContent);$("copyLog").textContent="Copiato";setTimeout(()=>$("copyLog").textContent="Copia registro",1600)}catch(_){state("Copia non disponibile: seleziona il testo del registro.")}};
 function setMulti(v){multi=v;$("mono").classList.toggle("chosen",!v);$("multi").classList.toggle("chosen",v);invalidate()}
 $("mono").onclick=()=>setMulti(false);$("multi").onclick=()=>setMulti(true);
-for(const id of ["cropL","cropR","cropT","cropB","mode"])$(id).oninput=()=>{invalidate()};
+for(const id of ["cropL","cropR","cropT","cropB"])$(id).oninput=()=>{invalidate()};
 function pointer(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
 canvas.onpointerdown=e=>{if(!image||active||e.button!==0)return;try{
   const p=pointer(e),g=geom(),h=transform(1,1,g),dx=p.x-g.x,dy=p.y-g.y;
@@ -244,121 +243,304 @@ function rgbHue(r,g,b){
   return (h*60+360)%360;
 }
 const PEN_HUE=penRGB.map(rgb=>rgbHue(...rgb));
+// Famiglie di tinta: un blu molto saturo non è viola; un verde lime
+// rimane verde quando il limite di quattro penne richiede un accorpamento.
+function hueFamily(h){return h<15||h>=345?"red":h<47?"orange":h<66?"yellow":h<177?"green":h<254?"blue":h<315?"violet":"pink"}
+const PEN_FAMILY=["neutral","blue","blue","green","green","green","yellow","orange","pink","violet","red","orange"];
 function nearestPen(lab,choices,hue){
   let best=choices[0],distance=Infinity;
-  for(const id of choices){
+  const family=hueFamily(hue),matching=choices.filter(id=>PEN_FAMILY[id]===family);
+  // Scegli una tonalità nella stessa famiglia se è disponibile. Il nero
+  // resta un candidato per ombre realmente scure.
+  const candidates=matching.length?matching:choices;
+  for(const id of candidates){
     const p=PEN_LAB[id],de=(lab[0]-p[0])**2+(lab[1]-p[1])**2+(lab[2]-p[2])**2;
     const dh=Math.abs(hue-PEN_HUE[id]),deltaHue=Math.min(dh,360-dh);
-    // Privilegia la famiglia cromatica: blu non deve diventare viola
-    // solo perché uno dei due pennarelli è più saturo.
     const d=.28*de+(id===0?(lab[0]<18?500:10000):1.2*deltaHue**2);
     if(d<distance){distance=d;best=id}
   }
   return best;
 }
 function classifyPixels(data,multicolor){
-  const n=data.length/4, labs=new Array(n),hues=new Float32Array(n),neutral=new Uint8Array(n),assigned=new Int16Array(n);assigned.fill(-1);
-  const all=PENS.map((_,i)=>i),votes=new Uint32Array(PENS.length);
+  const n=data.length/4, assigned=new Int8Array(n);assigned.fill(-1);
+  // Cache cromatica: evita milioni di conversioni Lab uguali su immagini grandi.
+  // Le tonalità vicine al bianco non sono inchiostro.
+  const keyOf=(r,g,b)=>((r>>2)<<12)|((g>>2)<<6)|(b>>2);
+  const cache=new Int8Array(1<<18);cache.fill(-2);
+  const all=PENS.map((_,i)=>i),votes=new Float64Array(PENS.length);
+  const full=(r,g,b)=>{
+    const lab=rgbLab(r,g,b),spread=Math.max(r,g,b)-Math.min(r,g,b);
+    // I bordi antialias chiari dei colori mantengono la tinta, invece
+    // di generare un falso pennarello nero sulla carta bianca.
+    if(spread<=16 || Math.hypot(lab[1],lab[2])<10)return 0;
+    return nearestPen(lab,all.slice(1),rgbHue(r,g,b));
+  };
   let ink=0,chromatic=0;
   for(let i=0;i<n;i++){
-    const r=data[i*4],g=data[i*4+1],b=data[i*4+2];
-    // Carta bianca e quasi bianca: lasciare senza inchiostro.
-    if(Math.min(r,g,b)>=225)continue;
-    const lab=rgbLab(r,g,b);
-    labs[i]=lab;hues[i]=rgbHue(r,g,b);ink++;
-    // Grigi, fotografie in bianco e nero e lievi dominanti calde/fredde.
-    const isNeutral=Math.hypot(lab[1],lab[2])<21 || (Math.max(r,g,b)-Math.min(r,g,b)<=34);
-    neutral[i]=isNeutral?1:0;if(!isNeutral)chromatic++;
-    const id=isNeutral?0:nearestPen(lab,all,hues[i]);assigned[i]=id;votes[id]++;
+    const r=data[i*4],g=data[i*4+1],b=data[i*4+2],min=Math.min(r,g,b),max=Math.max(r,g,b);
+    if(min>=235 || (min>=225&&max-min<=22))continue;
+    ink++;
+    if(!multicolor){assigned[i]=0;continue}
+    const k=keyOf(r,g,b);
+    let id=cache[k];if(id===-2){id=full(r,g,b);cache[k]=id}
+    assigned[i]=id;
+    const spread=max-min;
+    // Le tinte sature e il nero davvero scuro contano molto più delle
+    // variazioni deboli di antialiasing o della compressione JPEG.
+    const weight=id===0?clamp((200-max)/100,0,1):clamp(spread/90,0,1);
+    votes[id]+=weight;
+    if(id!==0&&spread>=36)chromatic++;
   }
   if(!ink)throw Error("Nessun segno trovato.");
-  // Una dominante accidentale / rumore JPEG non crea un colore aggiuntivo.
-  const mono=!multicolor||chromatic/ink<.002;
-  if(mono){for(let i=0;i<n;i++)if(assigned[i]>=0)assigned[i]=0;return {selected:[0],ids:assigned}}
-  // Usa al massimo 4 pennarelli distinti della confezione, scelti in base
-  // alla prevalenza dei colori presenti. Se c'è nero reale, mantienilo.
-  let selected=all.filter(id=>votes[id]>0).sort((a,b)=>votes[b]-votes[a]||a-b).slice(0,4);
-  if(votes[0]&& !selected.includes(0)){selected[selected.length-1]=0}
+  if(!multicolor||chromatic/ink<.002){for(let i=0;i<n;i++)if(assigned[i]>=0)assigned[i]=0;return {selected:[0],ids:assigned}}
+  // Non si riempiono artificialmente quattro posti. Seleziona unicamente
+  // tinte con una presenza significativa (niente colori dei bordi).
+  const sum=votes.reduce((a,b)=>a+b,0),strongest=Math.max(...votes);
+  const threshold=Math.max(2,sum*.004,strongest*.009);
+  let selected=all.filter(id=>votes[id]>=threshold).sort((a,b)=>votes[b]-votes[a]||a-b).slice(0,4);
+  if(!selected.length)selected=[all.reduce((a,b)=>votes[a]>=votes[b]?a:b)];
   selected.sort((a,b)=>a-b);
   const index=new Map(selected.map((id,i)=>[id,i]));
+  const remap=new Int8Array(1<<18);remap.fill(-1);
   for(let i=0;i<n;i++)if(assigned[i]>=0){
-    const id=neutral[i]&&index.has(0)?0:index.has(assigned[i])?assigned[i]:nearestPen(labs[i],selected,hues[i]);
-    assigned[i]=index.get(id);
+    const id=assigned[i];
+    if(index.has(id)){assigned[i]=index.get(id);continue}
+    const r=data[i*4],g=data[i*4+1],b=data[i*4+2],k=keyOf(r,g,b);
+    let j=remap[k];
+    if(j<0){
+      const lab=rgbLab(r,g,b),h=rgbHue(r,g,b);
+      // Toni quasi neutri residui: se il nero non fa parte della palette,
+      // non trasformare la carta o i bordi chiari in puntini colorati.
+      if(id===0&&Math.max(r,g,b)>210){assigned[i]=-1;continue}
+      j=index.get(nearestPen(lab,selected,h));remap[k]=j;
+    }
+    assigned[i]=j;
   }
   return {selected,ids:assigned};
 }
 function renderPalette(){
   $("palette").replaceChildren();
-  penIds.forEach((id,i)=>{
-    const row=document.createElement("label");row.className="pen-swatch";
-    const dot=document.createElement("span");dot.className="pen-dot";dot.style.background=PENS[id].hex;
-    const sel=document.createElement("select");sel.setAttribute("aria-label","Pennarello "+(i+1));sel.title="Pennarello "+(i+1);
-    PENS.forEach((p,j)=>{const opt=document.createElement("option");opt.value=String(j);opt.textContent=p.name;opt.disabled=j!==id&&penIds.includes(j);sel.append(opt)});
-    sel.value=String(id);sel.disabled=active;
-    sel.onchange=()=>{const j=Number(sel.value);if(active||!PENS[j]||penIds.some((used,k)=>k!==i&&used===j)){renderPalette();return}penIds[i]=j;colors[i]=PENS[j].hex;renderPalette();draw()};
-    row.append(dot,sel);$("palette").append(row);
+  penIds.forEach((id)=>{
+    const row=document.createElement("div");row.className="pen-swatch";
+    const dot=document.createElement("span");dot.className="pen-dot";dot.style.background=PENS[id].hex;dot.setAttribute("aria-hidden","true");
+    const name=document.createElement("span");name.className="pen-name";name.textContent=PENS[id].name;
+    row.append(dot,name);$("palette").append(row);
   });
+}
+// Semplificazione geometrica con errore massimo espresso in millimetri.
+function simplifyLine(points,tolerance){
+  if(points.length<=2)return points;
+  const keep=new Uint8Array(points.length);keep[0]=keep[points.length-1]=1;
+  const todo=[[0,points.length-1]],limit=tolerance*tolerance;
+  while(todo.length){
+    const [a,b]=todo.pop(),p=points[a],q=points[b],dx=q[0]-p[0],dy=q[1]-p[1],den=dx*dx+dy*dy;
+    let best=limit,at=-1;
+    for(let i=a+1;i<b;i++){
+      const r=points[i],t=den?clamp(((r[0]-p[0])*dx+(r[1]-p[1])*dy)/den,0,1):0;
+      const d=(r[0]-p[0]-t*dx)**2+(r[1]-p[1]-t*dy)**2;
+      if(d>best){best=d;at=i}
+    }
+    if(at!==-1){keep[at]=1;todo.push([a,at],[at,b])}
+  }
+  return points.filter((_,i)=>keep[i]);
+}
+function simplifyClosed(points,tolerance){
+  if(points.length<=5)return points;
+  let far=1,d=-1;
+  for(let i=1;i<points.length-1;i++){
+    const v=(points[i][0]-points[0][0])**2+(points[i][1]-points[0][1])**2;
+    if(v>d){d=v;far=i}
+  }
+  const short=simplifyLine(points.slice(0,far+1),tolerance).concat(simplifyLine(points.slice(far),tolerance).slice(1));
+  return short.length>=4?short:points;
+}
+// Compensazione del tratto: le traiettorie sono al centro della punta,
+// non sul bordo esterno dell'inchiostro. Una fascia di 0,25 mm viene
+// riservata alla larghezza della penna; i dettagli troppo sottili per
+// avere un interno conservano una traiettoria centrale (scheletrizzazione).
+function prepareMask(ids,N,M,color,width,height){
+  const stride=N+2,size=stride*(M+2),mask=new Uint8Array(size),dist=new Uint16Array(size);
+  const level=Math.round(10*(.5+(PEN_WIDTH/2-.05)*Math.min(N/width,M/height)));
+  for(let y=0;y<M;y++)for(let x=0;x<N;x++)if(ids[y*N+x]===color){const i=(y+1)*stride+x+1;mask[i]=1;dist[i]=30000}
+  for(let y=1;y<=M;y++)for(let x=1;x<=N;x++){
+    const i=y*stride+x;if(!mask[i])continue;
+    dist[i]=Math.min(dist[i],dist[i-1]+10,dist[i-stride]+10,dist[i-stride-1]+14,dist[i-stride+1]+14);
+  }
+  for(let y=M;y>=1;y--)for(let x=N;x>=1;x--){
+    const i=y*stride+x;if(!mask[i])continue;
+    dist[i]=Math.min(dist[i],dist[i+1]+10,dist[i+stride]+10,dist[i+stride-1]+14,dist[i+stride+1]+14);
+  }
+  // Assottigliamento locale con i nuclei spessi protetti. La lista è
+  // limitata ai pixel esterni al nucleo: anche le aree piene restano veloci.
+  const thin=new Uint8Array(mask),eligible=[];
+  for(let i=0;i<size;i++)if(mask[i]&&dist[i]<level)eligible.push(i);
+  const offsets=[-stride,-stride+1,1,stride+1,stride,stride-1,-1,-stride-1];
+  let changed=true;
+  while(changed){
+    changed=false;
+    for(let pass=0;pass<2;pass++){
+      const remove=[];
+      for(const i of eligible){
+        if(!thin[i])continue;
+        const p=offsets.map(o=>thin[i+o]),b=p.reduce((a,v)=>a+v,0);if(b<2||b>6)continue;
+        let a=0;for(let j=0;j<8;j++)if(!p[j]&&p[(j+1)%8])a++;
+        if(a!==1)continue;
+        if(pass===0?(p[0]&&p[2]&&p[4])||(p[2]&&p[4]&&p[6]):(p[0]&&p[2]&&p[6])||(p[0]&&p[4]&&p[6]))continue;
+        remove.push(i);
+      }
+      for(const i of remove)thin[i]=0;
+      if(remove.length)changed=true;
+    }
+  }
+  // Solo i rami che non hanno un nucleo disegnabile diventano linee
+  // centrali. Le parti già riempite non vengono percorse nuovamente.
+  const skel=new Uint8Array(size),nodes=[];
+  for(const i of eligible)if(thin[i]){skel[i]=1;nodes.push(i)}
+  const adj=new Map();
+  for(const i of nodes){
+    const neighbors=[];
+    for(let k=0;k<8;k++){
+      const j=i+offsets[k];if(!skel[j])continue;
+      if(k%2&&(skel[i+offsets[(k+7)%8]]||skel[i+offsets[(k+1)%8]]))continue;
+      neighbors.push(j);
+    }
+    adj.set(i,neighbors);
+  }
+  const done=new Uint8Array(size),point=i=>[(i%stride-.5)/N*width,(Math.floor(i/stride)-.5)/M*height],lines=[];
+  function used(i,j){const k=offsets.indexOf(j-i);return k<0||!!(done[i]&(1<<k))}
+  function visit(i,j){const k=offsets.indexOf(j-i);done[i]|=1<<k;done[j]|=1<<((k+4)%8)}
+  function follow(start,next){
+    const chain=[point(start)];let a=start,b=next;
+    while(!used(a,b)){
+      visit(a,b);chain.push(point(b));
+      const neighbors=adj.get(b);if(b===start||neighbors.length!==2)break;
+      const c=neighbors[0]===a?neighbors[1]:neighbors[0];a=b;b=c;
+    }
+    if(chain.length>1)lines.push(simplifyLine(chain,.075));
+  }
+  for(const i of nodes){
+    const list=adj.get(i);
+    if(!list.length){
+      // Un punto isolato accanto a un nucleo è già coperto dalla punta.
+      if(offsets.some(o=>dist[i+o]>=level))continue;
+      // Ignora un singolo pixel spurio del JPEG; conserva piccoli segni reali.
+      if(!offsets.some(o=>mask[i+o]))continue;
+      const p=point(i);lines.push([p,[clamp(p[0]+.025,0,width),p[1]]]);
+    }else if(list.length!==2)for(const j of list)if(!used(i,j))follow(i,j);
+  }
+  for(const i of nodes)for(const j of adj.get(i))if(!used(i,j))follow(i,j);
+  return {field:dist,level,lines};
+}
+// Marching squares sul campo di distanza: interpolazione subpixel
+// del bordo interno, poi semplificazione in millimetri.
+function traceContours(field,N,M,level,width,height){
+  const stride=N+2,adj=new Map();
+  function link(a,b){
+    if(!adj.has(a))adj.set(a,[]);if(!adj.has(b))adj.set(b,[]);
+    adj.get(a).push(b);adj.get(b).push(a);
+  }
+  for(let y=0;y<=M;y++)for(let x=0;x<=N;x++){
+    const i=y*stride+x,a=field[i],b=field[i+1],c=field[i+stride+1],d=field[i+stride];
+    const bits=(a>=level?1:0)|(b>=level?2:0)|(c>=level?4:0)|(d>=level?8:0);
+    if(!bits||bits===15)continue;
+    const e=[2*i,2*(i+1)+1,2*(i+stride),2*i+1];
+    // Gli incroci ambigui vengono decisi dal valore al centro.
+    if(bits===5||bits===10){
+      const center=(a+b+c+d)/4>=level;
+      if((bits===5&&center)||(bits===10&&!center)){link(e[0],e[1]);link(e[2],e[3])}
+      else{link(e[0],e[3]);link(e[1],e[2])}
+    }else{
+      const v=[a,b,c,d],cross=[];
+      for(let j=0;j<4;j++)if((v[j]>=level)!==(v[(j+1)%4]>=level))cross.push(e[j]);
+      if(cross.length===2)link(cross[0],cross[1]);
+    }
+  }
+  const point=e=>{
+    const i=Math.floor(e/2),vertical=e%2,x=i%stride,y=Math.floor(i/stride);
+    const va=field[i],vb=field[i+(vertical?stride:1)],t=va===vb?.5:clamp((level-va)/(vb-va),0,1);
+    return [clamp((x-.5+(vertical?0:t))/N*width,0,width),clamp((y-.5+(vertical?t:0))/M*height,0,height)];
+  };
+  const loops=[];
+  function del(a,b){const list=adj.get(a);if(!list)return;const j=list.indexOf(b);if(j>=0)list.splice(j,1);if(!list.length)adj.delete(a)}
+  while(adj.size){
+    const start=adj.keys().next().value,chain=[point(start)];let k=start,closed=false;
+    do{
+      const next=adj.get(k)?.[0];if(next===undefined)break;
+      del(k,next);del(next,k);chain.push(point(next));k=next;
+      if(k===start){closed=true;break}
+    }while(adj.has(k));
+    if(closed&&chain.length>=4){
+      const line=simplifyClosed(chain,.065);
+      loops.push(line);
+    }
+  }
+  return loops;
+}
+// Riempimento attraverso gli stessi contorni interpolati: righe continue,
+// con passo <= 0,30 mm, senza prelevare estremi da una griglia grossolana.
+function hatchContours(loops,height){
+  const rows=Math.max(1,Math.ceil(height/FILL_PITCH)),pitch=height/rows;
+  const crossings=Array.from({length:rows},()=>[]);
+  for(const loop of loops)for(let k=1;k<loop.length;k++){
+    let a=loop[k-1],b=loop[k];if(a[1]===b[1])continue;if(a[1]>b[1])[a,b]=[b,a];
+    let j0=Math.max(0,Math.ceil(a[1]/pitch-.5)),j1=Math.min(rows,Math.ceil(b[1]/pitch-.5));
+    for(let j=j0;j<j1;j++){
+      const y=(j+.5)*pitch;crossings[j].push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));
+    }
+  }
+  let previous=[],result=[];
+  for(let j=0;j<rows;j++){
+    const y=(j+.5)*pitch,xs=crossings[j].sort((a,b)=>a-b),next=[];
+    let cursor=0;
+    for(let i=0;i+1<xs.length;i+=2){
+      const l=xs[i],r=xs[i+1];if(r-l<.025)continue;
+      while(cursor<previous.length&&previous[cursor].r<l)cursor++;
+      let match=null;
+      for(let k=cursor;k<previous.length&&previous[k].l<=r;k++){
+        const p=previous[k];
+        if(!p.used&&Math.abs(l-p.l)<=.45&&Math.abs(r-p.r)<=.45&&Math.min(r,p.r)>Math.max(l,p.l)){match=p;break}
+      }
+      if(match){
+        match.used=true;
+        const forward=!match.forward;match.chain.push([forward?l:r,y],[forward?r:l,y]);
+        next.push({l,r,forward,chain:match.chain,used:false});
+      }else{
+        const forward=j%2===0;
+        next.push({l,r,forward,chain:[[forward?l:r,y],[forward?r:l,y]],used:false});
+      }
+    }
+    for(const p of previous)if(!p.used)result.push(p.chain);
+    previous=next;
+  }
+  for(const p of previous)result.push(p.chain);
+  return result;
 }
 function analyze(reveal=true){
   if(!image)throw Error("Carica un'immagine.");const g=geom();
   const corners=[[0,0],[1,0],[1,1],[0,1]].map(([x,y])=>transform(x,y,g));
   if(![g.w,g.h,g.x,g.y].every(Number.isFinite)||g.w<=0||g.h<=0||corners.some(q=>q.x<-.001||q.y<-.001||q.x>W+.001||q.y>H+.001))throw Error("Immagine fuori area utile (200 × 280 mm): riduci o sposta.");
-  const N=clamp(Math.ceil(g.w*1.6),12,450),M=clamp(Math.ceil(g.h*1.6),12,450),off=document.createElement("canvas");off.width=N;off.height=M;const c=off.getContext("2d");
-  c.fillStyle="white";c.fillRect(0,0,N,M);c.drawImage(image,g.c.x,g.c.y,g.c.w,g.c.h,0,0,N,M);
+  const N=Math.max(8,Math.ceil(g.w*7)),M=Math.max(8,Math.ceil(g.h*7)),off=document.createElement("canvas");off.width=N;off.height=M;const c=off.getContext("2d",{willReadFrequently:true});
+  c.fillStyle="white";c.fillRect(0,0,N,M);c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";c.drawImage(image,g.c.x,g.c.y,g.c.w,g.c.h,0,0,N,M);
   const {selected,ids}=classifyPixels(c.getImageData(0,0,N,M).data,multi);
-  penIds=selected;colors=selected.map(id=>PENS[id].hex);
-  paths=[];box=null;
-  function add(color,coords){const points=coords.map(([x,y])=>transform(x/N,y/M,g));if(points.length>1)paths.push({color,points})}
-  for(let color=0;color<colors.length;color++){
-    // Contorni del raster: collegamento degli spigoli adiacenti.
-    const edges=new Map(),key=(x,y)=>y*(N+1)+x,pt=k=>[k%(N+1),Math.floor(k/(N+1))];
-    function edge(x,y,xx,yy){const k=key(x,y);if(!edges.has(k))edges.set(k,[]);edges.get(k).push(key(xx,yy))}
-    for(let y=0;y<M;y++)for(let x=0;x<N;x++){if(ids[y*N+x]!==color)continue;
-      if(y===0||ids[(y-1)*N+x]!==color)edge(x,y,x+1,y);
-      if(x===N-1||ids[y*N+x+1]!==color)edge(x+1,y,x+1,y+1);
-      if(y===M-1||ids[(y+1)*N+x]!==color)edge(x+1,y+1,x,y+1);
-      if(x===0||ids[y*N+x-1]!==color)edge(x,y+1,x,y);
-    }
-    while(edges.size){let k=edges.keys().next().value,chain=[pt(k)],last=k;do{const a=edges.get(last);if(!a?.length)break;const next=a.pop();if(!a.length)edges.delete(last);chain.push(pt(next));last=next}while(last!==k&&chain.length<150000);
-      const simplified=chain.filter((p,i)=>i===0||i===chain.length-1||(p[0]-chain[i-1][0])*(chain[i+1][1]-p[1])!==(p[1]-chain[i-1][1])*(chain[i+1][0]-p[0]));add(color,simplified)}
-    if($("mode").value==="hatch"){
-      // Campionamento in millimetri reali: più linee possono appartenere
-      // alla stessa riga raster. Pitch <= 0,30 mm a qualsiasi scala/rotazione.
-      // Le righe di uguale estensione consecutive sono unite a zig-zag:
-      // meno sollevamenti del servo, sempre dentro la stessa regione di colore.
-      const rows=Math.max(1,Math.ceil(g.h/FILL_PITCH));
-      let previous=new Map();
-      for(let j=0;j<rows;j++){
-        const fy=(j+.5)*M/rows,y=Math.min(M-1,Math.floor(fy)),next=new Map();
-        let start=-1;
-        for(let x=0;x<=N;x++){
-          const ok=x<N&&ids[y*N+x]===color;
-          if(ok&&start<0)start=x;
-          if(!ok&&start>=0){
-            const key=start+":"+x,old=previous.get(key);
-            if(old){
-              const first=old.forward?x:start,last=old.forward?start:x;
-              old.chain.push([first,fy],[last,fy]);old.forward=!old.forward;
-              next.set(key,old);previous.delete(key);
-            }else{
-              const forward=(j%2===0);
-              next.set(key,{forward,chain:[[forward?start:x,fy],[forward?x:start,fy]]});
-            }
-            start=-1;
-          }
-        }
-        for(const v of previous.values())add(color,v.chain);
-        previous=next;
-      }
-      for(const v of previous.values())add(color,v.chain);
-    }
+  paths=[];box=null;penIds=[];colors=[];
+  for(let i=0;i<selected.length;i++){
+    const {field,level,lines}=prepareMask(ids,N,M,i,g.w,g.h);
+    const loops=traceContours(field,N,M,level,g.w,g.h);
+    if(!loops.length&&!lines.length)continue;
+    const color=colors.length;penIds.push(selected[i]);colors.push(PENS[selected[i]].hex);
+    const add=coords=>{
+      const points=coords.map(([x,y])=>transform(x/g.w,y/g.h,g));
+      if(points.length>1)paths.push({color,points});
+    };
+    loops.forEach(add);
+    lines.forEach(add);
+    hatchContours(loops,g.h).forEach(add);
   }
-  // Nessun tracciato fuori area: non ritagliare silenziosamente.
   if(!paths.length)throw Error("Nessun tracciato.");
   let b={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
   for(const p of paths)for(const q of p.points){b.minX=Math.min(b.minX,q.x);b.maxX=Math.max(b.maxX,q.x);b.minY=Math.min(b.minY,q.y);b.maxY=Math.max(b.maxY,q.y)}
   if(b.minX<-.001||b.minY<-.001||b.maxX>W+.001||b.maxY>H+.001){invalidate();throw Error("Disegno fuori area: riduci o sposta l'immagine.")}
-  box=b;showPaths=reveal;
+  box={minX:clamp(b.minX-PEN_WIDTH/2,0,W),minY:clamp(b.minY-PEN_WIDTH/2,0,H),maxX:clamp(b.maxX+PEN_WIDTH/2,0,W),maxY:clamp(b.maxY+PEN_WIDTH/2,0,H)};showPaths=reveal;
   renderPalette();
   $("info").textContent=paths.length+" percorsi · "+colors.length+" "+(colors.length===1?"penna":"penne");estimate();draw();controls();state("Disegno pronto.");
 }
@@ -406,3 +588,4 @@ function drawHero(){
   g.strokeStyle="#96afc7";g.setLineDash([4,5]);g.strokeRect(40,123,220,220);g.setLineDash([]);
 }
 drawHero();
+
