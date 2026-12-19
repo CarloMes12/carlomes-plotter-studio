@@ -221,3 +221,20 @@ body:has(.welcome:not([hidden])){overflow:hidden}
 .pen-swatch .pen-name{flex:1;min-width:0;font-size:13px;font-weight:650;color:#304765;padding:4px 2px}
 .fixed-mode{display:flex;flex-direction:column;gap:6px;margin:12px 0 15px}.fixed-mode span{font-size:12px;font-weight:650;color:#42536a}.fixed-mode strong{font-size:14px;color:#263b57;font-weight:600}
 
+
+
+
+/* QR permanente per l'etichetta della macchina, disponibile anche in demo. */
+.welcome{align-items:safe center}
+.welcome-copy{margin:26px 0 10px}
+.welcome-qr{padding:10px 12px 12px;margin:6px 0 18px;border:1px solid #dce5f1;border-radius:13px;background:#f7faff}
+.welcome-qr-main{display:flex;align-items:center;gap:12px}
+.welcome-qr-image{width:136px;height:136px;max-width:42%;object-fit:contain;flex:none;border-radius:6px;background:#fff;image-rendering:pixelated}
+.welcome-qr-copy{min-width:0;flex:1}
+.welcome-qr-copy strong{display:block;color:#203e6b;font-size:13px}
+.welcome-qr-copy p{font-size:11px;color:#667990;line-height:1.45;margin:5px 0 10px}
+.qr-download{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 10px;min-height:36px;border-radius:8px;color:#2459a7;background:#e8f1ff;border:1px solid #c7d9f4;text-decoration:none;font-size:11px;font-weight:700;line-height:1.2}
+.qr-download:hover{background:#dceaff;border-color:#9bbcf0}
+.qr-download>span{font-size:16px;line-height:1}
+.qr-address{display:block;margin:7px 0 0;text-align:center;color:#345a92;font-size:10px;line-height:1.5;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:620px){.welcome-copy{margin:24px 0 10px}.welcome-qr{margin-bottom:15px}.welcome-qr-image{width:124px;height:124px}.qr-download{font-size:11px;padding:8px}.welcome-qr-main{gap:9px}}
