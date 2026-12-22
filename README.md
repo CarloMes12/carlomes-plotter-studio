@@ -20,3 +20,12 @@ LED: 50 WS2812B, A5. Respiro rosso offline, arancio collegato, giallo durante la
 La conversione delle immagini è raster approssimata, non un riproduttore professionale di fotografie. I percorsi si elaborano nel browser senza server.
 **Verifica necessaria:** questo codice non è stato compilato né collaudato su hardware reale nel presente aggiornamento.
 
+
+
+## Progetti, avanzamento e ripetizione
+- **Salva progetto** scarica un file .cmesplotter con il PNG/JPEG originale, posizione, dimensione, rotazione, ritaglio e modalità colore. **Apri progetto** ripristina tali dati; confermare il disegno per rigenerare i tracciati. Non salva né modifica la calibrazione di Arduino.
+- L'ordine dei percorsi viene ottimizzato separatamente per ogni pennarello, scegliendo gli estremi vicini e invertendo i percorsi quando utile. Il percorso originale rimane il riferimento se non si riduce la distanza a penna alta.
+- Durante il disegno, i tratti completati sono sovrapposti all'anteprima attenuata; il cursore indica l'ultima posizione confermata dal firmware. Non è un sensore di posizione indipendente né una verifica dell'inchiostro.
+- Il tempo rimanente è una stima adattata alle durate dei comandi confermati, esclude HOME e attesa del cambio pennarello. Dopo pausa, il lavoro riprende solo su comando dell'operatore.
+- Ripeti disegno è disponibile dopo completamento, finché il progetto non viene modificato; ogni lavoro fisico richiede conferma e HOME.
+- In demo, Simula disegno mostra un'esecuzione accelerata senza comunicazione Arduino; è possibile provare pausa, ripresa, arresto, ripetizione e notifiche sonore. Il suono si può attivare/disattivare e provare dall'editor.
